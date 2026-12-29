@@ -1,9 +1,9 @@
-# EP Quiz v1.2
+# EP Quiz v1.3
 
-不整脈・心臓電気生理学の心電図判読問題集。旧版の24問をすべて波形ベースに改訂（起源診断8、VT vs SVT 7、SVT機序5、EPS 4）。
+不整脈・心臓電気生理学の心電図判読問題集。全150問（起源診断60、VT vs SVT 45、SVT機序41、EPS 4）。
 
 ## GitHub Pages
-ZIPを解凍し、EP-Quizフォルダ内の index.html、questions.js、diagrams.js、app.js、README.md をリポジトリのルートに配置。既存ファイルを上書きし、Settings → Pages → Deploy from a branch → main / (root) とする。外部ライブラリ不要。
+ZIPを解凍し、EP-Quizフォルダ内の index.html、questions.js、diagrams.js、expansion.js、app.js、README.md をリポジトリのルートに配置。既存ファイルを上書きし、Settings → Pages → Deploy from a branch → main / (root) とする。外部ライブラリ不要。
 
 ## 学習・成績
 4択、カテゴリー別ランダム出題、未回答・誤答復習、選択カテゴリーの成績リセット。旧バージョンの問題IDと localStorage キーを維持しているため、同じURL・ブラウザなら履歴を引き継ぐ。別端末間の同期なし。
@@ -21,3 +21,11 @@ ZIPを解凍し、EP-Quizフォルダ内の index.html、questions.js、diagrams
 - 脚枝起源VTの前額面QRSベクトルを時間変化させ、aVRの完全平坦化を修正。
 - 起源診断、SVT機序、Brugada関連、早期興奮AFでは12誘導を標準表示。必要に応じ、洞調律時12誘導・頻拍時12誘導・拡大計測・長時間モニターを切替可能。房室解離・捕捉・融合・Ashman現象は連続モニター、EPSは心内電位図。
 - 解説欄の固定問題番号（Q001〜Q024）はランダム順と独立し、旧版IDを維持。
+
+## v1.3（150問）
+- 既存24問は番号・正解・履歴を維持。新規 Q025〜Q150 の126問を追加。
+- VPC・VT起源60問、VT vs SVT 45問、SVT機序41問、EPS4問（変更なし）。
+- EPSを保留するため、初期表示は心電図カテゴリー146問。全カテゴリー・EPS単独も選べる。
+- 解説の固定IDと参考文献、12誘導・拡大計測・比較・リズムモニターを維持。
+- 定量問題は合成波形モデルの値を用いる。形態が近い起源の局在は推定であり、同一の所見を反復する練習も含む。
+- 追加参考文献: https://pmc.ncbi.nlm.nih.gov/articles/PMC7675136/ ; https://pmc.ncbi.nlm.nih.gov/articles/PMC11956854/ ; https://pmc.ncbi.nlm.nih.gov/articles/PMC12755234/ ; https://pmc.ncbi.nlm.nih.gov/articles/PMC11095842/

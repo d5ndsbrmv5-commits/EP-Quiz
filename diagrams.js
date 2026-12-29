@@ -63,12 +63,15 @@ function ecgTrace(lead,beats,ps=[],extra={}){
    y+=interp(form,dt/d);
    const dominant=form.reduce((z,p)=>Math.abs(p[1])>Math.abs(z)?p[1]:z,0);
    // Repolarization follows QRS; ventricular/aberrant beats show secondary discordance.
-   const ta=(b.p===normal||b.p===ratioSR||b.p===rbbb?Math.sign(dominant):-Math.sign(dominant))*.19*Math.min(Math.abs(dominant),1.45);
+   const ta=(b.p===normal||b.p===ratioSR||b.p===rbbb||b.p.normalConduction?Math.sign(dominant):-Math.sign(dominant))*.19*Math.min(Math.abs(dominant),1.45);
    y+=gauss(t,b.t+d+(b.tShort?.075:.13),b.tShort?.033:.058,ta);
   }
-  for(const p of ps)y+=gauss(t,p.t,p.w||.022,(p.retro?pRetro[i]:pa[i])*(p.a||1));
+  for(const p of ps){
+   if(p.vector){let u=(t-p.t)/(p.width||.08);if(u>=0&&u<=1)y+=p.vector[i]*Math.sin(Math.PI*u);}
+   else y+=gauss(t,p.t,p.w||.022,(p.retro?pRetro[i]:pa[i])*(p.a||1));
+  }
   if(extra.af)y+=.025*Math.sin(t*42+i*.1)+.023*Math.sin(t*67+i*.4)+.017*Math.sin(t*29);
-  if(extra.flutter){const phase=((t-(extra.flutterOffset||0))%.2+.2)%.2/.2;const f=[.02,-.16,-.18,.07,.10,-.17,.15,.11,.065,-.025,-.09,-.10];y+=f[i]*(1-2*phase)}
+  if(extra.flutter){const phase=((t-(extra.flutterOffset||0))%.2+.2)%.2/.2;const f=[.02,-.16,-.18,.07,.10,-.17,.15,.11,.065,-.025,-.09,-.10];y+=f[i]*(extra.flutterSign||1)*(1-2*phase)}
   return y+.008*Math.sin(t*2.7);
  };
 }

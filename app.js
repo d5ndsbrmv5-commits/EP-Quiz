@@ -4,13 +4,17 @@ const sources={
  origin:['Xiong & Zhu. Electrocardiographic characteristics of idiopathic ventricular arrhythmias based on anatomy (2020).','https://pmc.ncbi.nlm.nih.gov/articles/PMC7679832/'],
  ot:['Electrocardiographic Criteria for Differentiating Left from Right Idiopathic Outflow Tract Ventricular Arrhythmias (2021).','https://pmc.ncbi.nlm.nih.gov/articles/PMC8076969/'],
  svt:['2019 ESC Guidelines for the management of patients with supraventricular tachycardia.','https://academic.oup.com/eurheartj/article/41/5/655/5556821'],
- eps:['Nagashima et al. SVT quest: The adventure diagnosing narrow QRS tachycardia (2024).','https://pmc.ncbi.nlm.nih.gov/articles/PMC11317754/']
+ eps:['Nagashima et al. SVT quest: The adventure diagnosing narrow QRS tachycardia (2024).','https://pmc.ncbi.nlm.nih.gov/articles/PMC11317754/'],
+ wct:['Differential Diagnosis of Wide QRS Tachycardias (2020).','https://pmc.ncbi.nlm.nih.gov/articles/PMC7675136/'],
+ epi:['Epicardial ventricular arrhythmia ablation: EHRA/HRS/APHRS/LAHRS/CHRS clinical consensus statement.','https://pmc.ncbi.nlm.nih.gov/articles/PMC11956854/'],
+ at:['Management of patients with atrial tachycardia: EHRA clinical consensus statement.','https://pmc.ncbi.nlm.nih.gov/articles/PMC12755234/'],
+ af:['2023 ACC/AHA/ACCP/HRS Guideline for the Diagnosis and Management of Atrial Fibrillation.','https://pmc.ncbi.nlm.nih.gov/articles/PMC11095842/']
 };
 let hist={};
 try{let h=JSON.parse(localStorage.getItem('epquiz-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))hist=h}catch{}
 let queue=[],pos=0,current=null,answered=false,sessionCorrect=0,zoom=1,mobileLayout=window.innerWidth<=560,speed=25,viewIndex=0;
 cats.forEach((c,i)=>$('cat').add(new Option(c,i)));
-function pool(){return questions.filter(q=>$('cat').value==='all'||q.c==Number($('cat').value))}
+function pool(){const value=$('cat').value;return questions.filter(q=>value==='all'||(value==='ecg'?q.c!==3:q.c===Number(value)))}
 function save(){try{localStorage.setItem('epquiz-v1',JSON.stringify(hist));$('storeNotice').hidden=true}catch{$('storeNotice').hidden=false}}
 function stats(){let p=pool(),attempt=0,ok=0,miss=0;p.forEach(q=>{const h=hist[q.id];if(h){attempt+=Number(h.n)||0;ok+=Number(h.ok)||0;miss+=h.last===false}});$('total').textContent=p.length;$('accuracy').textContent=attempt?Math.round(ok/attempt*100)+'%':'—';$('accuracyLabel').textContent=attempt?'累積 '+ok+'/'+attempt:'累積正答率';$('missed').textContent=miss}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -43,7 +47,7 @@ function ecgSVG(w){
   else order=mobileLayout?[['I','V1'],['II','V2'],['III','V3'],['aVR','V4'],['aVL','V5'],['aVF','V6']]:[['I','aVR','V1','V4'],['II','aVL','V2','V5'],['III','aVF','V3','V6']];
   cols=order[0].length;rows=order.length;cellW=Math.ceil((sx*w.duration+20)/4)*4;cellH=128;startX=12;
  }else{
-  order=w.rows.map(r=>[r]);cols=1;rows=order.length;startX=ep?100:96;cellW=Math.ceil((sx*w.duration+startX+20)/4)*4;cellH=ep?116:(w.brackets?.length?140:120);
+  order=w.rows.map(r=>[r]);cols=1;rows=order.length;startX=ep?100:96;cellW=Math.ceil((sx*w.duration+startX+20)/4)*4;cellH=ep?116:(w.brackets?.length?140:128);
  }
  const top=32,W=cols*cellW,H=rows*cellH+top+8;
  const svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':ep?'学習用心内電位図':'学習用心電図模式波形'});
