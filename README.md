@@ -1,4 +1,4 @@
-# EP Quiz v1.1
+# EP Quiz v1.2
 
 不整脈・心臓電気生理学の心電図判読問題集。旧版の24問をすべて波形ベースに改訂（起源診断8、VT vs SVT 7、SVT機序5、EPS 4）。
 
@@ -16,3 +16,8 @@ ZIPを解凍し、EP-Quizフォルダ内の index.html、questions.js、diagrams
 - Electrocardiographic Criteria for Differentiating Left from Right Idiopathic Outflow Tract Ventricular Arrhythmias. https://pmc.ncbi.nlm.nih.gov/articles/PMC8076969/
 - 2019 ESC guidelines for SVT. https://academic.oup.com/eurheartj/article/41/5/655/5556821
 - Nagashima K et al. SVT quest: The adventure diagnosing narrow QRS tachycardia. https://pmc.ncbi.nlm.nih.gov/articles/PMC11317754/
+
+## v1.2 の変更
+- 脚枝起源VTの前額面QRSベクトルを時間変化させ、aVRの完全平坦化を修正。
+- 起源診断、SVT機序、Brugada関連、早期興奮AFでは12誘導を標準表示。必要に応じ、洞調律時12誘導・頻拍時12誘導・拡大計測・長時間モニターを切替可能。房室解離・捕捉・融合・Ashman現象は連続モニター、EPSは心内電位図。
+- 解説欄の固定問題番号（Q001〜Q024）はランダム順と独立し、旧版IDを維持。

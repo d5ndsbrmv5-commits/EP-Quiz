@@ -18,17 +18,28 @@ const shape={
 };
 const bip=(r,s)=>[[0,0],[.15,r*.25],[.31,r],[.48,0],[.72,-s],[.89,-s*.45],[1,0]];
 const mult=(p,a)=>p.map(([x,y])=>[x,y*a]);
-function axis(deg,amp,form='R'){
- const i=Math.cos(deg*Math.PI/180)*amp, ii=Math.cos((deg-60)*Math.PI/180)*amp;
- return [i,ii,ii-i,-(i+ii)/2,i-ii/2,ii-i/2].map(a=>mult(shape[form],a));
+function limbProjection(deg,amp){
+ const i=Math.cos(deg*Math.PI/180)*amp,ii=Math.cos((deg-60)*Math.PI/180)*amp;
+ return [i,ii,ii-i,-(i+ii)/2,i-ii/2,ii-i/2];
+}
+// A mean QRS vector can be perpendicular to aVR, but instantaneous vectors
+// change direction during depolarization. Add a transverse, biphasic component
+// in fascicular VT, preserving Einthoven's law and dominant frontal axis.
+const transverse=[[0,0],[.15,-.62],[.28,-1],[.5,0],[.69,.95],[.84,.58],[1,0]];
+function axis(deg,amp,form='R',rotation=0){
+ const main=limbProjection(deg,amp);
+ if(!rotation)return main.map(a=>mult(shape[form],a));
+ const cross=limbProjection(deg+90,rotation);
+ const t=[...new Set([...shape[form],...transverse].map(p=>p[0]))].sort((a,b)=>a-b);
+ return main.map((a,i)=>t.map(x=>[x,a*interp(shape[form],x)+cross[i]*interp(transverse,x)]));
 }
 const normal={duration:.088,forms:[...axis(55,.89,'narrow'),bip(.16,.85),bip(.32,.91),bip(.62,.78),bip(.95,.50),bip(1.08,.28),bip(.91,.18)]};
-const profile=(deg,amp,duration,pre,form='R')=>({duration,forms:[...axis(deg,amp,form),...pre]});
+const profile=(deg,amp,duration,pre,form='R',rotation=0)=>({duration,forms:[...axis(deg,amp,form,rotation),...pre]});
 const rvot=profile(80,1.28,.136,[mult(shape.QS,1.12),bip(.15,1.15),bip(.48,.87),bip(.83,.58),bip(1.1,.2),mult(shape.R,.95)]);
 const free=profile(83,1.08,.155,[mult(shape.QS,1.05),bip(.13,1.03),bip(.23,.94),bip(.46,.85),bip(.92,.55),bip(1.03,.22)],'notch');
 const cusp=profile(78,1.35,.144,[mult(shape.QS,.91),mult(shape.R,.93),mult(shape.R,1.2),mult(shape.R,1.32),mult(shape.R,1.16),mult(shape.R,.92)]);
-const lpf=profile(-55,1,.114,[mult(shape.rSR,.95),mult(shape.qR,1.1),mult(shape.qR,1.14),bip(.8,.45),bip(.65,.65),bip(.4,.9)]);
-const laf=profile(120,1.1,.116,[mult(shape.rSR,.9),mult(shape.qR,.97),mult(shape.qR,1.1),bip(.9,.38),bip(.61,.65),bip(.37,.95)]);
+const lpf=profile(-55,1,.114,[mult(shape.rSR,.95),mult(shape.qR,1.1),mult(shape.qR,1.14),bip(.8,.45),bip(.65,.65),bip(.4,.9)],'R',.23);
+const laf=profile(120,1.1,.116,[mult(shape.rSR,.9),mult(shape.qR,.97),mult(shape.qR,1.1),bip(.9,.38),bip(.61,.65),bip(.37,.95)],'R',.27);
 const ppm=profile(-70,1.1,.164,[mult(shape.qR,1.23),mult(shape.R,1.17),mult(shape.R,1.05),bip(.93,.15),bip(.75,.35),bip(.52,.73)],'notch');
 const ratioSR={...normal,forms:normal.forms.map((f,i)=>i===7?bip(.5,.5):f)};
 const ratioPVC=profile(78,1.2,.14,[bip(.13,.92),bip(.4,.6),bip(1,.51),bip(1.15,.32),mult(shape.R,1.1),mult(shape.R,.9)]);
@@ -57,15 +68,16 @@ function ecgTrace(lead,beats,ps=[],extra={}){
   }
   for(const p of ps)y+=gauss(t,p.t,p.w||.022,(p.retro?pRetro[i]:pa[i])*(p.a||1));
   if(extra.af)y+=.025*Math.sin(t*42+i*.1)+.023*Math.sin(t*67+i*.4)+.017*Math.sin(t*29);
-  if(extra.flutter){const phase=((t-(extra.flutterOffset||0))%.2+.2)%.2/.2;y+=i===6?.15*(1-2*phase):-.16*(1-2*phase)}
+  if(extra.flutter){const phase=((t-(extra.flutterOffset||0))%.2+.2)%.2/.2;const f=[.02,-.16,-.18,.07,.10,-.17,.15,.11,.065,-.025,-.09,-.10];y+=f[i]*(1-2*phase)}
   return y+.008*Math.sin(t*2.7);
  };
 }
 const beat=(t,p,tShort=false)=>({t,p,tShort});
 const pWave=(t,retro=false,a=1)=>({t,retro,a});
 const beatSeq=(first,rr,n,p)=>seq(first,rr,n).map(t=>beat(t,p,rr<.5));
-const srPVC=p=>({type:'12',beats:[beat(.34,normal),beat(.99,p)],ps:[pWave(.19)],duration:1.48});
-const vt12=p=>({type:'12',beats:beatSeq(.18,.36,4,p),ps:[],duration:1.48});
+const make12=(beats,ps=[],duration=1.48,extra={})=>({type:'12',beats,ps,duration,extra});
+const srPVC=(p,sr=normal)=>({...make12([beat(.34,sr),beat(.99,p)],[pWave(.19)]),pvcOnset:.99});
+const vt12=p=>make12(beatSeq(.18,.36,4,p));
 const segment=(name,lead,beats,ps=[],extra={})=>({name,trace:ecgTrace(lead,beats,ps,extra)});
 const leadsStrip=(leads,beats,ps=[],extra={})=>leads.map(l=>segment(l,l,beats,ps,extra));
 const strip=(duration,rows,markers=[],brackets=[])=>({type:'strip',duration,rows,markers,brackets});
@@ -106,13 +118,36 @@ const diagrams={
  q23:ep(2.8,[egmRow('HRA (A)',[.18,.50,.82,1.14,1.46,1.94,2.30,2.66]),egmRow('RV (V)',[...seq(.05,.32,5).flatMap(t=>[{t,stim:true},{t:t+.025}]),1.81,2.17,2.53])],[marker(1.33,'最終刺激',1)],[bracket(1.33,1.81,'PPI',1),bracket(1.81,2.17,'TCL',1)]),
  q24:ep(2.8,[egmRow('HRA (A)',[.30,.70,1.10,1.525,1.895,2.265,2.59]),egmRow('RV (V)',[.20,.60,1.00,...[1.37,1.74,2.11].flatMap(t=>[{t,stim:true,a:1.3},{t:t+.02}]),2.49])],[],[bracket(.60,.70,'VA',1),bracket(2.11,2.265,'SA',1)])
 };
+// Default to twelve simultaneous surface leads where localization/mechanism
+// is the objective. Retain longer strips and focused measurement as optional views.
+const views={};
+function withViews(id,primary,others=[]){
+ diagrams[id]=primary;
+ views[id]=[{label:'12誘導',diagram:primary},...others];
+}
+withViews('q7',srPVC(ratioPVC,ratioSR),[{label:'V2・V3計測',diagram:diagrams.q7}]);
+withViews('q8',srPVC(ratioPVC2),[{label:'V2・V3計測',diagram:diagrams.q8}]);
+withViews('q12',vt12(conc));
+withViews('q13',vt12(rsVT),[{label:'V2計測',diagram:diagrams.q13}]);
+const afBeats=[.16,.45,.70,1.04,1.28,1.50,1.87,2.11,2.32,2.64,2.88,3.17].map((t,i)=>beat(t,[preexMax,preex2,preex][i%3],true));
+withViews('q15',make12(afBeats,[],1.62,{af:true}),[{label:'長時間モニター',diagram:diagrams.q15}]);
+function compare(id,tachy,sinus){
+ const original=diagrams[id];
+ diagrams[id]=tachy;
+ views[id]=[{label:'頻拍時 12誘導',diagram:tachy},{label:'洞調律時 12誘導',diagram:sinus},{label:'II・V1 比較',diagram:original}];
+}
+compare('q16',make12(beatSeq(.22,.36,6,normal),pSeq(.30,.36,6,true,1.05)),make12(beatSeq(.25,.85,3,normal),pSeq(.10,.85,3)));
+withViews('q17',make12(beatSeq(.23,.50,6,normal),pSeq(.57,.50,6,true,1.35),1.72),[{label:'長時間モニター',diagram:diagrams.q17}]);
+withViews('q18',make12(beatSeq(.23,.36,8,normal),pSeq(.38,.36,8,true,1.25)),[{label:'長時間モニター',diagram:diagrams.q18}]);
+compare('q19',make12(beatSeq(.20,.40,6,preexMax),pSeq(.43,.40,6,true)),make12(beatSeq(.30,.85,3,preex),pSeq(.18,.85,3),1.72));
+withViews('q20',make12(beatSeq(.25,.4,8,normal),[],1.58,{flutter:true,flutterOffset:.05}),[{label:'長時間モニター',diagram:diagrams.q20}]);
 // The old items retain IDs and core learning objectives; clues are moved to the figure / explanation.
 const visualText={
  q1:['矢印で示す心室期外収縮（VPC）の最も典型的な起源は？','LBBB様（V1 QS）、II・III・aVF陽性、V3はS優位、V4からR優位。'],
  q2:['VPCの最も疑わしい起源は？','V1 QS、下方軸、V5移行、幅広いQRS（モデル155 ms）、下壁誘導のR波にnotch。'],
  q3:['VPCの起源としてRVOTよりも優先して考える部位は？','I・II・III・aVF陽性、aVR・aVL陰性、V1 QSからV2で急にR優位となる。'],
  q4:['特発性心室頻拍の起源として最も典型的な部位は？','V1 R優位、I陽性・下壁誘導陰性（左上方軸）。QRSは約114 ms。'],
- q5:['特発性心室頻拍で疑う刺激伝導系起源は？','V1 R優位、I陰性・下壁誘導陽性（右下方軸）。QRSは約116 ms。'],
+ q5:['特発性心室頻拍で疑う刺激伝導系起源は？','V1 R優位、I陰性・下壁誘導陽性（右下方軸）。QRSは約116 ms。平均電気軸がaVRの誘導軸にほぼ直交しても、QRS中の瞬間ベクトルの変化により小さな二相性波形となり得る。'],
  q6:['VPCの心筋起源として最も疑う部位は？','V1 R優位、上方軸、QRS幅約164 ms。脚枝起源より幅広い波形。'],
  q7:['V3移行の流出路VPC。図からV2 transition ratioを求め、支持される起源を選べ。','洞調律 V2: R 5 mm、S 5 mm。VPC V2: R 4 mm、S 6 mm。比 = (4/10)/(5/10) = 0.80。'],
  q8:['流出路VPC。V2S/V3R比を図から求め、支持される起源を選べ。','V2 S深度8 mm、V3 R高10 mm。8/10＝0.80。'],
@@ -120,7 +155,7 @@ const visualText={
  q10:['Wide QRS頻拍中、矢印で示すQRSの所見名は？','頻拍中に単発の狭いQRSが出現。直前の心房興奮が心室を捕捉したことを示す。'],
  q11:['Wide QRS頻拍中、矢印で示すQRSの所見名は？','矢印のQRSは他のwide QRSと洞調律QRSの中間形態。'],
  q12:['この頻拍でBrugada algorithmの第1段階に該当する所見は？','V1〜V6がすべて単相性R波で、Rの後にSが続く誘導がない。'],
- q13:['図のRS intervalについて、Brugada algorithmでVTを支持する閾値は？','図の横軸は小マス40 ms。R開始からS最深点まで約120 msで、100 msを超える。'],
+ q13:['Brugada algorithmでVTを支持するRS intervalの閾値は？（V2計測表示あり）','図の横軸は小マス40 ms。R開始からS最深点まで約120 msで、100 msを超える。'],
  q14:['不規則なリズム中、矢印のQRS幅が変化した機序として最も典型的なのは？','矢印の直前に長いRR（約1050 ms）と短いRR（約320 ms）が続き、RBBB様形態を呈する。'],
  q15:['この不規則な頻拍で重要な鑑別は？','RRが不規則で、QRS幅・形態が拍ごとに変化する。最短RRは約210 ms。'],
  q16:['洞調律時と頻拍時を比較した。最も典型的な機序は？','頻拍時にはV1のQRS終末付近に小さな陽性波、IIには小さな陰性波を認める（pseudo r′／pseudo S）。'],
@@ -135,7 +170,7 @@ const visualText={
 };
 for(const q of questions){
  const [s,reading]=visualText[q.id];
- q.s=s;q.reading=reading;q.diagram=diagrams[q.id];
+ q.s=s;q.reading=reading;q.diagram=diagrams[q.id];q.views=views[q.id]||null;
  if(q.id==='q24')q.o=['Orthodromic AVRT','AVNRT','AT','洞性頻拍'];
  if(q.id==='q21')q.s='頻拍中の心内電位。His不応期にPVCを与えた。支持される伝導経路は？';
  q.source=q.c===0?(+q.id.slice(1)>=7?'ot':'origin'):q.c===3?'eps':'svt';

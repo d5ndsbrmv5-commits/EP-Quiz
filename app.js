@@ -8,7 +8,7 @@ const sources={
 };
 let hist={};
 try{let h=JSON.parse(localStorage.getItem('epquiz-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))hist=h}catch{}
-let queue=[],pos=0,current=null,answered=false,sessionCorrect=0,zoom=1,mobileLayout=window.innerWidth<=560,speed=25;
+let queue=[],pos=0,current=null,answered=false,sessionCorrect=0,zoom=1,mobileLayout=window.innerWidth<=560,speed=25,viewIndex=0;
 cats.forEach((c,i)=>$('cat').add(new Option(c,i)));
 function pool(){return questions.filter(q=>$('cat').value==='all'||q.c==Number($('cat').value))}
 function save(){try{localStorage.setItem('epquiz-v1',JSON.stringify(hist));$('storeNotice').hidden=true}catch{$('storeNotice').hidden=false}}
@@ -18,7 +18,7 @@ $('cat').onchange=stats;stats();
 $('start').onclick=()=>{let mode=$('mode').value;queue=shuffle(pool().filter(q=>mode==='all'||mode==='new'&&!hist[q.id]||mode==='miss'&&hist[q.id]?.last===false));pos=0;sessionCorrect=0;$('quiz').hidden=false;show();$('quiz').scrollIntoView({block:'start',behavior:'smooth'})};
 $('reset').onclick=()=>{if(confirm('選択カテゴリーの学習履歴を消去しますか？')){pool().forEach(q=>delete hist[q.id]);save();stats();$('quiz').hidden=true;current=null}};
 function show(){
- current=queue[pos]||null;answered=false;zoom=1;speed=current?.diagram.type==='ep'?50:25;$('feedback').hidden=true;$('feedback').replaceChildren();$('opts').replaceChildren();$('wave').replaceChildren();$('next').hidden=true;
+ current=queue[pos]||null;answered=false;zoom=1;viewIndex=0;speed=current?.diagram.type==='ep'?50:25;$('feedback').hidden=true;$('feedback').replaceChildren();$('opts').replaceChildren();$('wave').replaceChildren();$('next').hidden=true;
  if(!current){$('category').textContent='学習結果';$('progress').textContent='';$('progressFill').style.width='100%';$('stem').textContent=queue.length?'終了：'+sessionCorrect+' / '+queue.length+' 問正解':'対象の問題がありません';return}
  const q=current;$('category').textContent=cats[q.c];$('progress').textContent=(pos+1)+' / '+queue.length;$('progressFill').style.width=(pos/queue.length*100)+'%';$('stem').textContent=q.s;
  renderWave();
@@ -28,7 +28,7 @@ function answer(b,o){
  if(answered||!current)return;answered=true;
  const q=current,correct=o===q.o[0],h=hist[q.id]||{n:0,ok:0};h.n=(Number(h.n)||0)+1;h.ok=(Number(h.ok)||0)+Number(correct);h.last=correct;hist[q.id]=h;sessionCorrect+=Number(correct);save();stats();
  for(const x of $('opts').children){x.disabled=true;if(x.dataset.opt===q.o[0])x.className='good';else if(x===b)x.className='bad'}
- const f=$('feedback');f.classList.toggle('incorrect',!correct);f.hidden=false;const title=document.createElement('h3');title.textContent=(correct?'✓ 正解：':'不正解 ・ 正解：')+q.o[0];f.append(title);
+ const f=$('feedback');f.classList.toggle('incorrect',!correct);f.hidden=false;const title=document.createElement('h3');title.textContent=(correct?'✓ 正解：':'不正解 ・ 正解：')+q.o[0];f.append(title);const ref=document.createElement('div');ref.className='question-ref';ref.textContent='問題番号：Q'+q.id.slice(1).padStart(3,'0');f.append(ref);
  for(const [label,text] of [['波形の読み方',q.reading],['診断根拠・鑑別',q.e]]){let h=document.createElement('h4'),p=document.createElement('p');h.textContent=label;p.textContent=text;f.append(h,p)}
  let h4=document.createElement('h4'),a=document.createElement('a');h4.textContent='参考文献';a.href=sources[q.source][1];a.textContent=sources[q.source][0];a.target='_blank';a.rel='noopener noreferrer';f.append(h4,a);$('next').hidden=false;$('progressFill').style.width=((pos+1)/queue.length*100)+'%';f.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
@@ -51,13 +51,13 @@ function ecgSVG(w){
  svg.append(el('rect',{x:0,y:0,width:W,height:top,fill:'#fffafa','fill-opacity':'.92'}),el('text',{x:10,y:20,fill:'#4f6070','font-size':11,'font-family':'system-ui'},(ep?'心内電位 ｜ ':'')+speed+' mm/s'+(ep?' ｜ 振幅は模式的':' ｜ 10 mm/mV')));
  if(!ep){let cx=W-67;svg.append(el('path',{d:'M'+cx+' 25 h5 v-20 h'+(speed===25?20:40)+' v20 h5',stroke:'#4f6070','stroke-width':1.15,fill:'none'}),el('text',{x:cx-3,y:12,'text-anchor':'end','font-size':9,fill:'#4f6070'},'0.5 mV'))}
  const plot=(r,col,lead)=>{
-  let x=col*cellW+startX, y=top+r*cellH+65,name=is12?lead:lead.name,fn=is12?ecgTrace(lead,w.beats,w.ps):lead.trace;
+  let x=col*cellW+startX, y=top+r*cellH+65,name=is12?lead:lead.name,fn=is12?ecgTrace(lead,w.beats,w.ps,w.extra):lead.trace;
   svg.append(el('text',{x:col*cellW+8,y:top+r*cellH+15,'font-size':13,'font-weight':650,fill:'#243844','font-family':'system-ui'},name));
   // Reference baseline and trace. The SVG is always sampled at 2-ms intervals.
   svg.append(el('path',{d:'M'+x+' '+y+' h'+(sx*w.duration),stroke:'#b77e7e','stroke-opacity':'.22','stroke-width':'.6',fill:'none'}));
   let d='',dt=.002;for(let t=0;t<=w.duration+dt/2;t+=dt){let time=Math.min(t,w.duration),value=fn(time);d+=(d?'L':'M')+(x+time*sx).toFixed(2)+' '+(y-value*sy).toFixed(2)}
   svg.append(el('path',{d,fill:'none',stroke:'#19292f','stroke-width':1.5,'stroke-linecap':'round','stroke-linejoin':'round'}));
-  if(is12&&w.type==='12'&&w.beats.length===2&&r===0&&col===0&&w.beats[1].p!==normal){svg.append(el('text',{x:x+w.beats[1].t*sx+6,y:top+r*cellH+17,fill:'#096f85','font-size':13,'text-anchor':'middle'},'▼'))}
+  if(is12&&w.pvcOnset!==undefined&&r===0&&col===0){svg.append(el('text',{x:x+w.pvcOnset*sx+6,y:top+r*cellH+17,fill:'#096f85','font-size':13,'text-anchor':'middle'},'▼'))}
   if(!is12){
    for(const m of w.markers||[]){if(m.row!==r)continue;const tx=x+m.t*sx,labY=top+r*cellH+17;svg.append(el('text',{x:tx,y:labY,'text-anchor':'middle','font-size':12,fill:'#086d82','font-weight':650},m.label),el('path',{d:'M'+tx+' '+(labY+3)+' v12 l-3 -5 m3 5 l3 -5',stroke:'#086d82','stroke-width':1.05,fill:'none'}))}
    for(const b of w.brackets||[]){if(b.row!==r)continue;const x1=x+b.from*sx,x2=x+b.to*sx,by=top+r*cellH+cellH-13;svg.append(el('path',{d:'M'+x1+' '+(by-6)+' v6 H'+x2+' v-6',stroke:'#0a7285','stroke-width':1.15,fill:'none'}),el('text',{x:(x1+x2)/2,y:by+10,'text-anchor':'middle','font-size':11,fill:'#0a7285','font-weight':600},b.label))}
@@ -68,9 +68,14 @@ function ecgSVG(w){
  return {svg,W};
 }
 function renderWave(){
- if(!current)return;const w=current.diagram;
+ if(!current)return;const w=current.views?.[viewIndex]?.diagram||current.diagram;
  const root=$('wave');root.replaceChildren();
  const card=document.createElement('div');card.className='wave-card';
+ if(current.views?.length>1){
+  const tabs=document.createElement('div');tabs.className='wave-tabs';tabs.setAttribute('aria-label','波形表示切替');
+  current.views.forEach((item,i)=>{const tab=document.createElement('button');tab.type='button';tab.textContent=item.label;tab.className=i===viewIndex?'active':'';tab.setAttribute('aria-pressed',String(i===viewIndex));tab.onclick=()=>{viewIndex=i;speed=25;renderWave()};tabs.append(tab)});card.append(tabs);
+ }
+
  const tools=document.createElement('div');tools.className='wave-tools';
  let label=document.createElement('span');label.textContent=w.type==='12'?'12誘導心電図':w.type==='chest'?'胸部6誘導':w.type==='ep'?'心内電位図':'リズム・比較波形';tools.append(label);
  let buttons=document.createElement('div');buttons.className='tools';
